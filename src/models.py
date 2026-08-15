@@ -16,9 +16,15 @@ class PaymentRail(str, Enum):
     CARD = "CARD"
 
 
+class CorridorStatus(str, Enum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+
+
 class TransactionStatus(str, Enum):
     HELD = "HELD"
     AUTO_PASSED = "AUTO_PASSED"
+    RELEASED = "RELEASED"
 
 
 class TransactionRequest(BaseModel):
@@ -62,3 +68,16 @@ class TransactionResult(BaseModel):
     status: TransactionStatus
     is_domestic: bool
     details: dict[str, Any]
+
+
+class ReleaseRequest(BaseModel):
+    released_by: str = Field(min_length=1)
+
+
+class ReleaseResult(BaseModel):
+    transaction_id: str
+    fingerprint: str
+    status: TransactionStatus
+    corridor_status: CorridorStatus
+    released_by: str
+    released_at: str

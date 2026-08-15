@@ -4,6 +4,7 @@ import hashlib
 import json
 from typing import Any
 
+from .accounts import hash_account_number, mask_account_number
 from .models import TransactionRequest
 
 FINGERPRINT_VERSION = "v1"
@@ -13,8 +14,8 @@ MANDATORY_FINGERPRINT_FIELDS = (
     "receiver_id",
     "source_country_code",
     "destination_country_code",
-    "sender_account_number",
-    "receiver_account_number",
+    "sender_account_hash",
+    "receiver_account_hash",
     "payment_rail",
 )
 
@@ -33,9 +34,18 @@ def build_fingerprint_payload(request: TransactionRequest) -> dict[str, str]:
         "receiver_id": _normalize(request.receiver_id),
         "source_country_code": _normalize(request.source_country_code),
         "destination_country_code": _normalize(request.destination_country_code),
-        "sender_account_number": request.sender_account_number,
-        "receiver_account_number": request.receiver_account_number,
+        "sender_account_hash": hash_account_number(request.sender_account_number),
+        "receiver_account_hash": hash_account_number(request.receiver_account_number),
         "payment_rail": request.payment_rail.value,
+    }
+
+
+def build_display_fields(request: TransactionRequest) -> dict[str, str]:
+    payload = build_fingerprint_payload(request)
+    return {
+        **payload,
+        "sender_account_masked": mask_account_number(request.sender_account_number),
+        "receiver_account_masked": mask_account_number(request.receiver_account_number),
     }
 
 
@@ -43,8 +53,8 @@ def generate_fingerprint(request: TransactionRequest) -> str:
     """
     Generate a deterministic fingerprint for any transaction.
 
-    Domestic and cross-border transactions both produce fingerprints using the
-    same mandatory corridor fields, including account numbers and payment rail.
+    Account numbers are hashed before fingerprinting; masked values are used
+    only for display metadata.
     """
     payload = build_fingerprint_payload(request)
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
@@ -60,11 +70,11 @@ def generate_fingerprint(request: TransactionRequest) -> str:
 
 
 def fingerprint_metadata(request: TransactionRequest) -> dict[str, Any]:
-    payload = build_fingerprint_payload(request)
+    display_fields = build_display_fields(request)
     domestic = is_domestic(request)
 
     return {
-        "mandatory_fields": payload,
+        "mandatory_fields": display_fields,
         "is_domestic": domestic,
         "transaction_type": "domestic" if domestic else "cross_border",
     }

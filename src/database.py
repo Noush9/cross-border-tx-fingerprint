@@ -23,6 +23,17 @@ def _connect(db_path: Path) -> sqlite3.Connection:
     return connection
 
 
+def _ensure_column(
+    connection: sqlite3.Connection, table: str, column: str, definition: str
+) -> None:
+    columns = {
+        row["name"]
+        for row in connection.execute(f"PRAGMA table_info({table})").fetchall()
+    }
+    if column not in columns:
+        connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 def init_schema(connection: sqlite3.Connection) -> None:
     connection.executescript(
         """
@@ -31,7 +42,10 @@ def init_schema(connection: sqlite3.Connection) -> None:
             mandatory_fields_json TEXT NOT NULL,
             first_seen_at TEXT NOT NULL,
             last_seen_at TEXT NOT NULL,
-            seen_count INTEGER NOT NULL DEFAULT 1
+            seen_count INTEGER NOT NULL DEFAULT 1,
+            corridor_status TEXT NOT NULL DEFAULT 'PENDING',
+            baseline_amount REAL,
+            baseline_currency TEXT
         );
 
         CREATE TABLE IF NOT EXISTS transactions (
@@ -42,13 +56,25 @@ def init_schema(connection: sqlite3.Connection) -> None:
             request_json TEXT NOT NULL,
             details_json TEXT NOT NULL,
             created_at TEXT NOT NULL,
+            released_by TEXT,
+            released_at TEXT,
             FOREIGN KEY (fingerprint) REFERENCES fingerprints (fingerprint)
         );
 
         CREATE INDEX IF NOT EXISTS idx_transactions_fingerprint
             ON transactions (fingerprint);
+
+        CREATE INDEX IF NOT EXISTS idx_transactions_fingerprint_created_at
+            ON transactions (fingerprint, created_at);
         """
     )
+
+    _ensure_column(connection, "fingerprints", "corridor_status", "TEXT NOT NULL DEFAULT 'PENDING'")
+    _ensure_column(connection, "fingerprints", "baseline_amount", "REAL")
+    _ensure_column(connection, "fingerprints", "baseline_currency", "TEXT")
+    _ensure_column(connection, "transactions", "released_by", "TEXT")
+    _ensure_column(connection, "transactions", "released_at", "TEXT")
+
     connection.commit()
 
 
