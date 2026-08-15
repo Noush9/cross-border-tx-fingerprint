@@ -7,22 +7,34 @@ $gh = "C:\Program Files\GitHub CLI\gh.exe"
 
 Set-Location $PSScriptRoot\..
 
+function Test-GhAuth {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "SilentlyContinue"
+    & $gh auth status 2>&1 | Out-Null
+    $authenticated = $LASTEXITCODE -eq 0
+    $ErrorActionPreference = $previous
+    return $authenticated
+}
+
 function Ensure-GhAuth {
-    & $gh auth status 2>$null
-    if ($LASTEXITCODE -eq 0) {
+    if (Test-GhAuth) {
+        Write-Host "GitHub CLI authenticated."
         return
     }
 
     Write-Host ""
-    Write-Host "GitHub login required. Opening browser..."
-    Write-Host "If prompted, approve access and paste the one-time code shown below."
+    Write-Host "GitHub login required."
+    Write-Host "A browser window will open. Complete login within 15 minutes."
     Write-Host ""
 
     Start-Process "https://github.com/login/device"
-    & $gh auth login --hostname github.com --git-protocol https --web
 
-    & $gh auth status
-    if ($LASTEXITCODE -ne 0) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & $gh auth login --hostname github.com --git-protocol https --web
+    $ErrorActionPreference = $previous
+
+    if (-not (Test-GhAuth)) {
         throw "GitHub authentication failed. Run: gh auth login --web"
     }
 }
@@ -37,10 +49,16 @@ if (-not $remoteUrl) {
         --source=. `
         --remote=origin `
         --description "Transaction fingerprint service with autopass for repeat corridors"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to create GitHub repository."
+    }
 }
 
 Write-Host "Pushing to GitHub..."
 & $git push -u origin main
+if ($LASTEXITCODE -ne 0) {
+    throw "Failed to push to GitHub."
+}
 
 Write-Host ""
 Write-Host "Done. Repository URL:"
