@@ -1,0 +1,11 @@
+{
+  "sender_id": "person-a",
+  "receiver_id": "person-b",
+  "source_country_code": "US",
+  "destination_country_code": "US",
+  "sender_account_number": "US123456789",
+  "receiver_account_number": "US987654321",
+  "payment_rail": "ACH",
+  "amount": 500.0,
+  "currency": "USD"
+}

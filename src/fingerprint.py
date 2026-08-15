@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+from .models import TransactionRequest
+
+FINGERPRINT_VERSION = "v1"
+
+MANDATORY_FINGERPRINT_FIELDS = (
+    "sender_id",
+    "receiver_id",
+    "source_country_code",
+    "destination_country_code",
+    "sender_account_number",
+    "receiver_account_number",
+    "payment_rail",
+)
+
+
+def is_domestic(request: TransactionRequest) -> bool:
+    return request.source_country_code == request.destination_country_code
+
+
+def _normalize(value: str) -> str:
+    return value.strip().upper()
+
+
+def build_fingerprint_payload(request: TransactionRequest) -> dict[str, str]:
+    return {
+        "sender_id": _normalize(request.sender_id),
+        "receiver_id": _normalize(request.receiver_id),
+        "source_country_code": _normalize(request.source_country_code),
+        "destination_country_code": _normalize(request.destination_country_code),
+        "sender_account_number": request.sender_account_number,
+        "receiver_account_number": request.receiver_account_number,
+        "payment_rail": request.payment_rail.value,
+    }
+
+
+def generate_fingerprint(request: TransactionRequest) -> str:
+    """
+    Generate a deterministic fingerprint for any transaction.
+
+    Domestic and cross-border transactions both produce fingerprints using the
+    same mandatory corridor fields, including account numbers and payment rail.
+    """
+    payload = build_fingerprint_payload(request)
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    return (
+        f"TXFP:{FINGERPRINT_VERSION}:"
+        f"{payload['source_country_code']}:"
+        f"{payload['destination_country_code']}:"
+        f"{payload['payment_rail']}:"
+        f"{digest[:16]}"
+    )
+
+
+def fingerprint_metadata(request: TransactionRequest) -> dict[str, Any]:
+    payload = build_fingerprint_payload(request)
+    domestic = is_domestic(request)
+
+    return {
+        "mandatory_fields": payload,
+        "is_domestic": domestic,
+        "transaction_type": "domestic" if domestic else "cross_border",
+    }

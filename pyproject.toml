@@ -1,0 +1,17 @@
+[project]
+name = "cross-border-tx-fingerprint"
+version = "1.0.0"
+description = "Transaction fingerprint service with autopass for repeat corridors"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "pydantic>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0", "httpx>=0.27.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
